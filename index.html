@@ -400,7 +400,7 @@ font[style] { background: none !important; }
       <button class="tab" onclick="show('offers',1)">🎁 Offers</button>
       <button class="tab" onclick="show('packages',2)">✅ Packages</button>
       <button class="tab" onclick="show('activities',3)">🏄 Activities</button>
-      <button class="tab" onclick="show('entertainment',4)">🎶 Events</button>
+      <button class="tab" onclick="show('entertainment',4)">🎶 Entertainment</button>
       <button class="tab" onclick="show('resort',5)">🗺 Resort</button>
       <button class="tab" onclick="show('matches',6)">⚽ Catch the Match</button>
     </div>
@@ -423,7 +423,7 @@ font[style] { background: none !important; }
   <button class="nav-btn" onclick="show('offers',1)"><span class="nav-icon">🎁</span><div class="nav-dot"></div><span class="nav-label">Offers</span></button>
   <button class="nav-btn" onclick="show('packages',2)"><span class="nav-icon">✅</span><div class="nav-dot"></div><span class="nav-label">Packages</span></button>
   <button class="nav-btn" onclick="show('activities',3)"><span class="nav-icon">🏄</span><div class="nav-dot"></div><span class="nav-label">Activities</span></button>
-  <button class="nav-btn" onclick="show('entertainment',4)"><span class="nav-icon">🎶</span><div class="nav-dot"></div><span class="nav-label">Events</span></button>
+  <button class="nav-btn" onclick="show('entertainment',4)"><span class="nav-icon">🎶</span><div class="nav-dot"></div><span class="nav-label">Entertainment</span></button>
   <button class="nav-btn" onclick="show('resort',5)"><span class="nav-icon">🗺</span><div class="nav-dot"></div><span class="nav-label">Resort</span></button>
   <button class="nav-btn" onclick="show('matches',6)"><span class="nav-icon">⚽</span><div class="nav-dot"></div><span class="nav-label">Match</span></button>
 </div>
@@ -1488,13 +1488,13 @@ function selectLanguage(code, label) {
     ['offers', 'offers', 1],
     ['packages', 'packages', 2],
     ['activities', 'activities', 3],
-    ['events', 'entertainment', 4],
+    ['entertainment', 'entertainment', 4],
     ['resort', 'resort', 5],
     ['match', 'matches', 6]
   ];
   // Other spellings that also work
   var ALIASES = {
-    'entertainment': 'events', 'event': 'events',
+    'entertainment': 'entertainment', 'event': 'entertainment',
     'matches': 'match', 'catch-the-match': 'match', 'catchthematch': 'match', 'catch': 'match',
     'dining-and-bars': 'dining', 'restaurants': 'dining', 'offer': 'offers', 'package': 'packages',
     'activity': 'activities', 'facilities': 'resort'
