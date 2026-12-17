@@ -539,7 +539,19 @@ function parseCSV(text) {
   });
 }
 
-async function fetchSheet(tabName) {
+// Dining and Packages both read the "Packages" tab: share one download between them
+const sheetRequests = {};
+function fetchSheet(tabName) {
+  if (!sheetRequests[tabName]) {
+    const p = fetchSheetNow(tabName);
+    sheetRequests[tabName] = p;
+    const done = function() { if (sheetRequests[tabName] === p) delete sheetRequests[tabName]; };
+    p.then(done, done);
+  }
+  return sheetRequests[tabName];
+}
+
+async function fetchSheetNow(tabName) {
   const cacheBuster = Date.now();
   const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}&_cb=${cacheBuster}`;
   const res = await fetch(url, { cache: 'no-store' });
@@ -927,9 +939,10 @@ function renderResort(rows) {
     + "<div><div style=\"font-size:15px;font-weight:500;color:#0e5a92\">Resort Map PDF</div>"
     + "<div style=\"font-size:12px;color:var(--text-mid);margin-top:2px\">Tap to open · pinch to zoom</div></div></div>"
     + "<div style=\"font-size:22px;color:#0e5a92\">&#8599;</div></a>"
-    + "<div style=\"padding:.625rem;background:var(--sand)\">"
-    + "<embed src=\"" + pdfUri + "\" type=\"application/pdf\" width=\"100%\" height=\"420\" style=\"border-radius:8px;display:block\" />"
-    + "</div></div>";
+    // A light preview image; the 1.5 MB PDF only downloads when a guest opens it
+    + "<a href=\"" + pdfUri + "\" target=\"_blank\" rel=\"noopener\" style=\"display:block;padding:.625rem;background:var(--sand)\">"
+    + "<img src=\"resort-map.webp\" alt=\"Resort map\" width=\"1200\" height=\"864\" loading=\"lazy\" decoding=\"async\" style=\"display:block;width:100%;height:auto;border-radius:8px\">"
+    + "</a></div>";
   var contact = "<div class=\"contact-band\"><div class=\"dial-zero\">0</div>"
     + "<div><div class=\"contact-text-title\">Thank You for Choosing Us</div>"
     + "<div class=\"contact-text-sub\">Dial &ldquo;0&rdquo; to reach our Team for any assistance or enquiry.</div>"
