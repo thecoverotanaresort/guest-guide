@@ -482,33 +482,58 @@ function show(id, idx) {
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
+// Escape sheet text before it goes into the page, so a stray < or & cannot break the layout
+// and nobody can add code through the sheet. Simple formatting typed into a cell still works:
+// <br>, <b>, <strong>, <i> and <em>.
+function escAttr(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function esc(s) {
+  return escAttr(s).replace(/&lt;(\/?)(br|b|strong|i|em)\s*\/?&gt;/gi, '<$1$2>');
+}
+// Links from the sheet: web, mailto: and tel: links, or links within the guide. Anything else is dropped.
+function safeHref(u) {
+  u = String(u || '').replace(/[\u0000-\u0020\u007f]/g, '');
+  if (!u) return '';
+  if (/^[a-z][a-z0-9+.\-]*:/i.test(u) && !/^(https?|mailto|tel):/i.test(u)) return '';
+  return escAttr(u);
+}
+
+// CSV reader that copes with commas, quotes and line breaks inside cells
+function parseCsvRows(text) {
+  var rows = [], row = [], cell = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; } else { q = false; }
+      } else { cell += c; }
+    } else if (c === '"') { q = true; }
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c === '\r') { /* skip */ }
+    else { cell += c; }
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
 function parseCSV(text) {
-  const lines = text.trim().split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = parseCsvRows(String(text || '').trim())
+    .map(function(r) { return r.map(function(v) { return String(v).trim(); }); })
+    .filter(function(r) { return r.length > 1 || r[0]; });
   if (lines.length < 2) return [];
 
-  // Quote-aware line splitter — handles commas inside double quotes
-  function splitLine(line) {
-    const vals = [];
-    let cur = '', inQ = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') { inQ = !inQ; }
-      else if (ch === ',' && !inQ) { vals.push(cur.replace(/^"|"$/g,'').trim()); cur = ''; }
-      else { cur += ch; }
-    }
-    vals.push(cur.replace(/^"|"$/g,'').trim());
-    return vals;
-  }
-
   // Count non-empty columns
-  function countCols(line) { return splitLine(line).filter(Boolean).length; }
+  function countCols(row) { return row.filter(Boolean).length; }
 
   // Auto-skip instruction rows (fewer columns than next row)
   let headerIdx = 0;
   if (lines.length > 1 && countCols(lines[1]) > countCols(lines[0]) + 1) headerIdx = 1;
 
-  // Parse headers using quote-aware splitter
-  let headers = splitLine(lines[headerIdx]);
+  let headers = lines[headerIdx].slice();
 
   // Fix Packages merged-cell key: "Restaurant    Cinnamon" -> "Restaurant"
   headers = headers.map(function(h) {
@@ -516,8 +541,7 @@ function parseCSV(text) {
     return h;
   });
 
-  return lines.slice(headerIdx + 1).map(function(line) {
-    const vals = splitLine(line);
+  return lines.slice(headerIdx + 1).map(function(vals) {
     const obj = {};
     headers.forEach(function(h, i) { if (h) obj[h] = vals[i] || ''; });
     return obj;
@@ -621,19 +645,19 @@ function renderDining(rows) {
     var arrow = link ? '<span class="ext-icon">&#8599;</span>' : '';
 
     var hoursHtml = g.hours
-      ? '<div class="card-hours">'+g.hours+'</div>'
+      ? '<div class="card-hours">'+esc(g.hours)+'</div>'
       : '';
 
     var timeRows = g.items.map(function(r) {
       return '<div class="time-row">'
-        +'<span class="time-label">'+r.meal+'</span>'
-        +'<span class="time-val">'+r.time+'</span>'
+        +'<span class="time-label">'+esc(r.meal)+'</span>'
+        +'<span class="time-val">'+esc(r.time)+'</span>'
         +'</div>';
     }).join('');
 
     return '<'+tag+'>'
       +'<div class="card-header"><div>'
-      +'<div class="card-name card-name-link">'+name+arrow+'</div>'
+      +'<div class="card-name card-name-link">'+esc(name)+arrow+'</div>'
       +hoursHtml
       +'</div></div>'
       +'<div class="time-rows">'+timeRows+'</div>'
@@ -666,16 +690,16 @@ function renderOffers(rows) {
 
   return '<div class="sec-head">Offers</div>'
     + offerRows.map(function(r) {
-        var link = String(r['Link']||'').trim();
+        var link = safeHref(r['Link']);
         var tag  = link ? 'a class="offer-card offer-card-link" href="'+link+'" target="_blank" rel="noopener"' : 'div class="offer-card"';
         var cls  = link ? 'a' : 'div';
         return '<'+tag+'>'
-          +'<div class="offer-icon">'+(function(ic){var key=(ic||'').toLowerCase().replace(/^img:/,'');return CUSTOM_ICONS[key]?'<img src="'+CUSTOM_ICONS[key]+'" style="width:100%;height:100%;object-fit:cover;border-radius:9px">':(ic||'&#127873;');})(String(r['Icon']||''))+'</div>'
+          +'<div class="offer-icon">'+(function(ic){var key=(ic||'').toLowerCase().replace(/^img:/,'');return CUSTOM_ICONS[key]?'<img src="'+CUSTOM_ICONS[key]+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9px">':(ic?esc(ic):'&#127873;');})(String(r['Icon']||''))+'</div>'
           +'<div style="flex:1">'
-          +'<div class="offer-title">'+String(r['Title']||'')+'</div>'
-          +'<div class="offer-detail">'+String(r['Detail']||'')+'</div>'
-          +(r['Time']  ? '<div class="offer-detail" style="margin-top:4px">'+r['Time']+'</div>' : '')
-          +(r['Price'] ? '<span class="offer-price">'+r['Price']+'</span>' : '')
+          +'<div class="offer-title">'+esc(r['Title'])+'</div>'
+          +'<div class="offer-detail">'+esc(r['Detail'])+'</div>'
+          +(r['Time']  ? '<div class="offer-detail" style="margin-top:4px">'+esc(r['Time'])+'</div>' : '')
+          +(r['Price'] ? '<span class="offer-price">'+esc(r['Price'])+'</span>' : '')
           +'</div>'
           +(link ? '<div class="offer-arrow">&#8599;</div>' : '')
           +'</'+cls+'>';
@@ -754,15 +778,15 @@ function rc(v) {
     if (!v || v==='FALSE') return '<td class="pkg-cross">&#8212;</td>';
     if (v==='TRUE')         return '<td class="pkg-check">&#10003;</td>';
     if (v==='CHARGEABLE')   return '<td class="pkg-charge">Chargeable</td>';
-    return '<td class="pkg-custom"><span>'+v+'</span></td>';
+    return '<td class="pkg-custom"><span>'+esc(v)+'</span></td>';
   }
 
   var tbody = restaurants.map(function(name) {
     var g = dataRows.filter(function(r){return r.rest===name;});
-    var hrs = hoursMap[name] ? '<div class="pkg-hours">'+hoursMap[name]+'</div>' : '';
-    return '<tr class="pkg-restaurant-row"><td class="pkg-col-sticky" style="color:#073B4C"><strong>'+name+'</strong>'+hrs+'</td><td colspan="4"></td></tr>'
+    var hrs = hoursMap[name] ? '<div class="pkg-hours">'+esc(hoursMap[name])+'</div>' : '';
+    return '<tr class="pkg-restaurant-row"><td class="pkg-col-sticky" style="color:#073B4C"><strong>'+esc(name)+'</strong>'+hrs+'</td><td colspan="4"></td></tr>'
       + g.map(function(r){
-          return '<tr><td class="pkg-col-sticky pkg-meal">'+r.meal+'</td><td class="pkg-time">'+r.time+'</td><td class="pkg-desc">'+r.desc+'</td>'+rc(r.ai)+rc(r.uai)+'</tr>';
+          return '<tr><td class="pkg-col-sticky pkg-meal">'+esc(r.meal)+'</td><td class="pkg-time">'+esc(r.time)+'</td><td class="pkg-desc">'+esc(r.desc)+'</td>'+rc(r.ai)+rc(r.uai)+'</tr>';
         }).join('');
   }).join('');
 
@@ -772,7 +796,7 @@ function rc(v) {
     infoHtml = '<div class="pkg-info-box">'
       + '<div class="pkg-info-title">&#9888;&#65039; Important Information</div>'
       + infoRows.map(function(r) {
-          return '<div class="pkg-info-item">'+String(r['Restaurant']||'').trim().replace(/^•\s*/,'')+'</div>';
+          return '<div class="pkg-info-item">'+esc(String(r['Restaurant']||'').trim().replace(/^•\s*/,''))+'</div>';
         }).join('')
       + '</div>';
   }
@@ -799,8 +823,8 @@ function renderActivities(rows) {
         <div class="act-item">
           <div class="act-dot"></div>
           <div class="act-card">
-            <div><div class="act-name">${r.Activity}</div><div class="act-loc">${r.Location || ''}</div></div>
-            <span class="act-time-badge">${r.Time || ''}</span>
+            <div><div class="act-name">${esc(r.Activity)}</div><div class="act-loc">${esc(r.Location)}</div></div>
+            <span class="act-time-badge">${esc(r.Time)}</span>
           </div>
         </div>`).join('')}
     </div>`;
@@ -857,17 +881,17 @@ function renderEntertainment(rows) {
     var g = groups[n];
     var body = g.slots.length ? g.slots.map(function(s) {
       return '<div class="ent-slot"><div class="ent-slot-info">'
-        + (s.venue ? '<div class="ent-slot-venue">' + s.venue + '</div>' : '')
-        + (s.freq ? '<div class="ent-slot-days">' + s.freq + '</div>' : '')
+        + (s.venue ? '<div class="ent-slot-venue">' + esc(s.venue) + '</div>' : '')
+        + (s.freq ? '<div class="ent-slot-days">' + esc(s.freq) + '</div>' : '')
         + '</div>'
-        + (s.time ? '<span class="ent-slot-time">' + s.time + '</span>' : '')
+        + (s.time ? '<span class="ent-slot-time">' + esc(s.time) + '</span>' : '')
         + '</div>';
     }).join('') : '<div class="ent-slot"><div class="ent-slot-days">Timings to be announced</div></div>';
 
     return '<div class="ent-acc">'
       + '<button type="button" class="ent-acc-head" onclick="toggleEnt(this)" aria-expanded="false">'
-      + '<div class="ent-emoji">' + (g.icon || '&#127925;') + '</div>'
-      + '<div class="ent-acc-title">' + n + '</div>'
+      + '<div class="ent-emoji">' + (g.icon ? esc(g.icon) : '&#127925;') + '</div>'
+      + '<div class="ent-acc-title">' + esc(n) + '</div>'
       + '<svg class="ent-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>'
       + '</button>'
       + '<div class="ent-acc-body">' + body + '</div>'
@@ -897,11 +921,11 @@ function renderResort(rows) {
     var g = grouped[cat];
     var itemsHtml = g.items.map(function(it) {
       if (it.timing) {
-        return "<div class=\"resort-item-row\"><span class=\"resort-item-name\">" + it.name + "</span><span class=\"resort-item-time\">" + it.timing + "</span></div>";
+        return "<div class=\"resort-item-row\"><span class=\"resort-item-name\">" + esc(it.name) + "</span><span class=\"resort-item-time\">" + esc(it.timing) + "</span></div>";
       }
-      return "<div class=\"resort-item-row\"><span class=\"resort-item-name\">" + it.name + "</span></div>";
+      return "<div class=\"resort-item-row\"><span class=\"resort-item-name\">" + esc(it.name) + "</span></div>";
     }).join("");
-    return "<div class=\"resort-mini-card\"><div class=\"resort-mini-icon\">" + g.icon + "</div><div class=\"resort-mini-title\">" + cat + "</div><div class=\"resort-mini-list\">" + itemsHtml + "</div></div>";
+    return "<div class=\"resort-mini-card\"><div class=\"resort-mini-icon\">" + esc(g.icon) + "</div><div class=\"resort-mini-title\">" + esc(cat) + "</div><div class=\"resort-mini-list\">" + itemsHtml + "</div></div>";
   }).join("") + "</div>";
   var pdfUri = "Resort_Map.pdf";
   var mapSection = "<div class=\"sec-head\" style=\"margin-top:1.25rem\">Resort Map</div>"
@@ -931,12 +955,12 @@ function renderMatches(rows) {
   });
   var html = '<div class="sec-head">Catch the Match</div>';
   stageOrder.forEach(function(stage) {
-    html += '<div class="match-wrap"><div class="match-stage-head">' + stage + '</div>';
+    html += '<div class="match-wrap"><div class="match-stage-head">' + esc(stage) + '</div>';
     grouped[stage].forEach(function(r) {
       html += '<div class="match-card">'
-        + '<div class="match-number">' + (r['Match'] || '') + '</div>'
-        + '<div class="match-teams">' + (r['Home Team'] || '') + '<span class="vs">vs</span>' + (r['Away Team'] || '') + '</div>'
-        + '<div class="match-datetime"><div class="match-date">' + (r['Date'] || '') + '</div><div class="match-time">' + (r['Time'] || '') + '</div></div>'
+        + '<div class="match-number">' + esc(r['Match']) + '</div>'
+        + '<div class="match-teams">' + esc(r['Home Team']) + '<span class="vs">vs</span>' + esc(r['Away Team']) + '</div>'
+        + '<div class="match-datetime"><div class="match-date">' + esc(r['Date']) + '</div><div class="match-time">' + esc(r['Time']) + '</div></div>'
         + '</div>';
     });
     html += '</div>';
@@ -975,9 +999,15 @@ async function loadSection(key) {
     const html = renderers[key](rows) + socialBar;
     console.log('[DEBUG ' + key + '] html length:', html.length);
     el.innerHTML = html;
+    // Translate the new content. Google Translate does this; the old MyMemory translator
+    // is used only if Google's script could not load (it sends one request per piece of text).
     if (typeof currentLang !== 'undefined' && currentLang && currentLang !== 'en') {
-      originalContentMap['section-' + key] = el.innerHTML;
-      translateContainerText(el, currentLang);
+      if (typeof gtFailed !== 'undefined' && gtFailed) {
+        originalContentMap['section-' + key] = el.innerHTML;
+        translateContainerText(el, currentLang);
+      } else if (typeof gtRetrigger === 'function') {
+        gtRetrigger(900);
+      }
     }
   } catch(e) {
     console.error('[DEBUG ' + key + '] ERROR:', e.message);
@@ -1011,7 +1041,7 @@ Object.keys(SHEET_TABS).forEach(key => loadSection(key));
           btn.style.display = 'none';
         } else {
           btn.style.display = '';
-          if (icon || label) btn.textContent = (icon ? icon + ' ' : '') + (label || btn.textContent.replace(/^.\s/, ''));
+          if (icon || label) btn.textContent = (icon ? icon + ' ' : '') + (label || btn.textContent.replace(/^\S+\s+/, ''));
         }
       });
 
@@ -1193,17 +1223,18 @@ async function applyLanguageLegacy(code, label) {
 
   showTranslateLoading(true);
 
-  var activeSection = document.querySelector('.section.active');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.section'));
   var tabsEl = document.getElementById('tabs');
   var navEl  = document.querySelector('.bottom-nav');
   var taglineEl = document.querySelector('.hero-tagline');
 
-  await Promise.all([
-    applyTranslationToContainer(activeSection, activeSection ? 'section-' + activeSection.id : null, code),
+  await Promise.all(sections.map(function(sec) {
+    return applyTranslationToContainer(sec, 'section-' + sec.id, code);
+  }).concat([
     applyTranslationToContainer(tabsEl, 'tabs', code),
     applyTranslationToContainer(navEl, 'bottomNav', code),
     applyTranslationToContainer(taglineEl, 'heroTagline', code)
-  ]);
+  ]));
 
   showTranslateLoading(false);
 }
