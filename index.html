@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#A07540">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="The Cove Rotana">
 <title>The Cove Rotana Resort | Guest Guide</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
   @font-face {
     font-family: 'Rotana';
@@ -384,10 +385,8 @@ font[style] { background: none !important; }
 </style>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Guest Guide">
   <meta name="application-name" content="Guest Guide">
-  <meta name="theme-color" content="#073B4C">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
 </head>
@@ -576,7 +575,6 @@ function renderDining(rows) {
       if (kl.indexOf('hour') !== -1 || kl.indexOf('operating') !== -1) hoursColName = k;
     });
   }
-  console.log('[DEBUG dining] Hours column found:', hoursColName || 'NONE', '| All columns:', Object.keys(rows[0]||{}).join(', '));
 
   rows = rows.map(function(r) {
     var rest   = String(r['Restaurant']||'').trim();
@@ -739,7 +737,6 @@ function renderPackages(rows) {
     var meal  = String(r['Meal Period']||r['Meal Period / Service']||'').trim();
     if (rest && rest.charAt(0) !== '•') lastR = rest;
     if (hours) { lastHours = hours; hoursMap[lastR] = hours; }
-    console.log('[PKG DEBUG] rest=' + JSON.stringify(lastR) + ' meal=' + JSON.stringify(meal) + ' closed=' + !!closed[lastR] + ' AI=' + JSON.stringify(r['AI']) + ' UAI=' + JSON.stringify(r['UAI']));
     if (!lastR || !meal || closed[lastR] || meal.indexOf('add details') !== -1) return;
     dataRows.push({
       rest: lastR, meal: meal,
@@ -807,7 +804,7 @@ function rc(v) {
   return '<div class="sec-head">Meal Packages</div>'
     +'<div style="background:var(--white);border-radius:var(--radius);box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:.875rem;overflow:hidden">'
     +'<div style="font-size:11px;color:var(--text-light);padding:5px 12px;text-align:right;background:var(--sand);border-bottom:1px solid var(--sand-dark)">Slide for more &#187;</div>'
-    +'<div id="pkgScrollWrap" onscroll="pkgScroll(this)" style="overflow-x:auto;-webkit-overflow-scrolling:touch">'
+    +'<div id="pkgScrollWrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch">'
     +'<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:520px;background:var(--white)">'
     +'<thead><tr style="background:#073B4C">'
     +'<th style="padding:.65rem .875rem;color:#fff;font-weight:500;font-size:12px;text-align:left;position:sticky;left:0;z-index:3;background:#073B4C;min-width:130px;border-right:2px solid rgba(255,255,255,.2)">Meal Period</th>'
@@ -818,7 +815,6 @@ function rc(v) {
     +'</tr></thead><tbody>'+tbody+'</tbody></table></div></div>'+infoHtml;
 }
 
-function pkgScroll(el) { var hint = document.getElementById('pkgHint'); if (hint) hint.style.opacity = el.scrollLeft > 20 ? '0' : '1'; }
 function renderActivities(rows) {
   return `<div class="sec-head">Daily Activities</div>
     <div class="act-timeline">
@@ -998,10 +994,8 @@ async function loadSection(key) {
   showLoading(key);
   try {
     const rows = await fetchSheet(SHEET_TABS[key]);
-    console.log('[DEBUG ' + key + '] rows:', rows.length, JSON.stringify(rows[0] || {}));
     const socialBar = '<div class=\"social-bar\"><a class=\"social-btn\" href=\"https://www.instagram.com/thecoverotanaresort/\" target=\"_blank\" rel=\"noopener\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"width:15px;height:15px\"><path d=\"M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z\"/></svg></a><a class=\"social-btn\" href=\"https://www.facebook.com/thecoverotanaresort\" target=\"_blank\" rel=\"noopener\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"width:15px;height:15px\"><path d=\"M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z\"/></svg></a><a class=\"social-btn\" href=\"https://www.linkedin.com/company/the-cove-rotana-resort/\" target=\"_blank\" rel=\"noopener\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"width:15px;height:15px\"><path d=\"M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z\"/></svg></a><a class=\"social-btn\" href=\"https://www.tiktok.com/@thecoverotanaresort\" target=\"_blank\" rel=\"noopener\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"width:15px;height:15px\"><path d=\"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z\"/></svg></a><a class=\"social-btn\" href=\"https://www.rotana.com/rotanahotelandresorts/unitedarabemirates/rasalkhaimah/thecoverotanaresort\" target=\"_blank\" rel=\"noopener\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\" style=\"width:15px;height:15px\"><path d=\"M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm-1 21.945A10.01 10.01 0 012.055 13H5.1a16.7 16.7 0 001.406 5.608A10.05 10.05 0 0111 21.945zm0-10.945H2.055A10.01 10.01 0 0111 2.055V11zm2 0V2.055A10.01 10.01 0 0121.945 11H13zm0 2h8.945A10.01 10.01 0 0113 21.945V13zm-2 8.945A10.05 10.05 0 017.494 18.608 14.7 14.7 0 016.1 13H11v8.945zm6.506-3.337A10.05 10.05 0 0113 21.945V13h4.9a14.7 14.7 0 01-1.394 5.608z\"/></svg></a></div>';
     const html = renderers[key](rows) + socialBar;
-    console.log('[DEBUG ' + key + '] html length:', html.length);
     el.innerHTML = html;
     // Translate the new content. Google Translate does this; the old MyMemory translator
     // is used only if Google's script could not load (it sends one request per piece of text).
